@@ -1,0 +1,8 @@
+id,nombre,ciudad,sector,servicio,estado,alta,nota
+CLI-01,Clínica Dental Sonrisa,Valencia,Clínicas,Pack Reels,activo,2026-03-02,Pide más vídeos de testimonios; paga puntual
+CLI-02,Inmobiliaria Puerta Sur,Sevilla,Inmobiliarias,Clon IA,terminado,2026-04-15,Quiere seguir con Pack Reels si baja el precio
+CLI-03,Gimnasio Forja,Madrid,Gimnasios,Automatización de DMs,activo,2026-05-20,Se queja de que tardamos en responder
+CLI-04,Clínica Estética Aura,Málaga,Clínicas,Pack Reels,activo,2026-06-01,Cliente top: renovó 2 veces
+CLI-05,Abogados Ríos & Vega,Bilbao,Despachos,Clon IA,baja,2026-02-10,Se fue: dice que el clon no parecía él
+CLI-06,Taller Motor Ruiz,Zaragoza,Talleres,Automatización de DMs,activo,2026-07-08,"Muy contento, nos ha recomendado a 2"
+CLI-07,Clínica Fisio Mover,Valencia,Clínicas,Pack Reels,activo,2026-08-12,Viene por recomendación de Clínica Dental Sonrisa

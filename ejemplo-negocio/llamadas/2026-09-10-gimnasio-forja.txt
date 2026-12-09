@@ -1,0 +1,3 @@
+> DATOS INVENTADOS PARA EL EJEMPLO DE SPIDER. Empresa ficticia: Estudio Lumen (agencia de vídeo e IA). No usar fuera de esta carpeta.
+
+Llamada Marta Gil con Iván (Gimnasio Forja). Iván: la automatización de DMs va bien pero a veces el bot contesta tarde, tardamos 6 horas en un mensaje de un cliente. Si no se arregla en octubre doy de baja. Marta: lo revisamos esta semana. Iván pregunta si también hacemos vídeos.

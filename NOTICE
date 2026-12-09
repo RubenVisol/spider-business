@@ -1,0 +1,6 @@
+Spider se apoya en Graphify (https://github.com/Graphify-Labs/graphify),
+distribuido con licencias Apache-2.0 y MIT. Spider no incluye ni modifica el
+código de Graphify: lo instala como dependencia y añade una capa propia
+(lectura de CSV, presupuesto de tokens, control de cambios, informes con
+cuentas, regla de consulta y documentación en español).
+Graphify es obra de sus autores; todos los derechos sobre Graphify les pertenecen.

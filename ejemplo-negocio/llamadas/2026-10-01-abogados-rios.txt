@@ -1,0 +1,3 @@
+> DATOS INVENTADOS PARA EL EJEMPLO DE SPIDER. Empresa ficticia: Estudio Lumen (agencia de vídeo e IA). No usar fuera de esta carpeta.
+
+Llamada de salida con Pedro Ríos (Abogados Ríos & Vega). Motivo de la baja: el clon IA no se parecía a él, la voz sonaba robótica. Dice que volvería si mejoramos la voz. Precio no fue el problema.
