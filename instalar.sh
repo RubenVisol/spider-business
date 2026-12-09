@@ -15,7 +15,7 @@ if ! command -v uv >/dev/null 2>&1; then
   export PATH="$HOME/.local/bin:$PATH"
 fi
 echo "· Instalando el motor Graphify…"
-uv tool install --force graphifyy --with openpyxl >/dev/null 2>&1
+uv tool install --force graphifyy --with openpyxl --with python-docx --with pypdf --with markdownify --with openai --with tiktoken >/dev/null 2>&1
 uv tool update-shell >/dev/null 2>&1 || true
 export PATH="$HOME/.local/bin:$PATH"
 graphify install >/dev/null 2>&1 || true
