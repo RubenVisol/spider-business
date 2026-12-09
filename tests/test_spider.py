@@ -100,7 +100,7 @@ def test_duplicados_y_mixtos():
         d = Path(d)
         escribir_csv(d / "stripe.csv", [["Created date (UTC)", "Amount", "Currency", "Status", "Customer Description"],
                                         ["2026-09-01", "890.00", "eur", "Paid", "Ana"]])
-        escribir_csv(d / "mis-ventas.csv", [["fecha", "cliente", "importe"], ["2026-09-01", "Ana", "890"]])
+        escribir_csv(d / "mis-ventas.csv", [["fecha", "cliente", "importe"], ["01/09/2026", "ana@correo.com", "890"]])
         wb = openpyxl.Workbook(); wb.active.title = "Hoja1"
         wb.active.append(["fecha", "concepto", "importe"]); wb.active.append(["2026-09-01", "Alquiler", 700])
         wb.save(d / "gastos-y-ventas.xlsx")

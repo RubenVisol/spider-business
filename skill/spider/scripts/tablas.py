@@ -127,6 +127,24 @@ def orden_fechas(valores) -> str:
     return AJUSTES.get("fechas", "dmy")
 
 
+def dia(v, orden: str | None = None) -> str | None:
+    """Fecha normalizada AAAA-MM-DD (para comparar ventas repetidas entre tablas con formatos distintos)."""
+    if isinstance(v, (dt.datetime, dt.date)):
+        return f"{v.year:04d}-{v.month:02d}-{v.day:02d}"
+    s = str(v or "").strip()
+    m = re.match(r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})", s)
+    if m:
+        return f"{m.group(1)}-{int(m.group(2)):02d}-{int(m.group(3)):02d}"
+    m = re.match(r"(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})", s)
+    if m:
+        a = int(m.group(3)); a = a + 2000 if a < 100 else a
+        d, mm = int(m.group(1)), int(m.group(2))
+        if (orden or AJUSTES["fechas"]) == "mdy":
+            d, mm = mm, d
+        return f"{a:04d}-{mm:02d}-{d:02d}"
+    return None
+
+
 def mes(v, orden: str | None = None) -> str | None:
     if isinstance(v, (dt.datetime, dt.date)):
         return f"{v.year:04d}-{v.month:02d}"
@@ -336,8 +354,9 @@ def informe(archivos: list[Path], raiz: Path, incluir: set[str] | None = None, e
                     continue
                 n_tabla += 1
                 tot[mon] += v
-                clave = (str(f.get(cols["fecha"]) or "")[:10], round(v, 2), norm(f.get(cols["cliente"]) or "") if cols["cliente"] else "")
-                vistos[clave].append(ref)
+                clave = (dia(f.get(cols["fecha"]), orden) if cols["fecha"] else None, round(v, 2))
+                if clave[0]:
+                    vistos[clave].append(ref)
                 if est == "pendiente":
                     pend[mon] += v
                 elif est == "sin_dato" and cols["estado"]:
@@ -371,8 +390,8 @@ def informe(archivos: list[Path], raiz: Path, incluir: set[str] | None = None, e
             calc = por_archivo.get((arch, mon_r, m), 0) if mismo_archivo else por["mes"].get(mon_r, {}).get(m, 0)
             if calc and abs(calc - v) > max(1, 0.01 * v):
                 descuadres.append({"mes": m, "resumen": v, "calculado": round(calc, 2), "diferencia": round(v - calc, 2), "tabla": ref, "moneda": mon_r})
-    duplicados = [{"fecha": k[0], "importe": k[1], "cliente": k[2], "tablas": sorted(set(t))}
-                  for k, t in vistos.items() if len(set(t)) > 1 and k[0]]
+    duplicados = [{"fecha": k[0], "importe": k[1], "tablas": sorted(set(t))}
+                  for k, t in vistos.items() if len(set(t)) > 1]
     ordenar = lambda d: {mon: dict(sorted(x.items(), key=lambda kv: -kv[1])) for mon, x in d.items()}
     return {
         "total": {k: round(v, 2) for k, v in tot.items()},
