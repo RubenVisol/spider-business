@@ -12,6 +12,7 @@
   marcar <carpeta>                 guarda la foto de los archivos (al terminar de construir)
   ahorro <carpeta> "pregunta"      compara leerlo todo frente a consultar el mapa
   consulta-obligatoria <carpeta>   escribe en CLAUDE.md la regla de empezar por el mapa
+  ajustes <carpeta> --moneda MXN --fechas mdy   moneda por defecto y orden de las fechas (dmy o mdy)
   diagnostico <carpeta>            comprueba que todo está bien instalado
 
 Basado en Graphify (https://github.com/Graphify-Labs/graphify), licencias Apache-2.0 y MIT.
@@ -31,7 +32,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tablas  # noqa: E402
 
-VERSION = "0.3"
+VERSION = "0.4"
 SALIDA = "spider-out"
 TEXTO = {".md", ".mdx", ".txt", ".rst", ".html", ".vtt", ".srt"}
 OFFICE = {".docx", ".xlsx", ".pdf"}
@@ -48,7 +49,7 @@ ARCHIVOS_POR_TANDA = 15
 TOKENS_ABRIR_CONVERSACION = 20000  # lo que cuesta abrir Claude Code "limpio"; con muchos conectores, más
 PALABRAS_MINIMAS = 20000
 PALABRAS_AHORRO = 60000
-PALABRAS_POR_TROZO = 7000  # la herramienta de lectura de Claude Code tiene un tope por archivo
+PALABRAS_POR_TROZO = 5000  # la herramienta de lectura de Claude Code tiene un tope por archivo
 GRANDE = 20 * 1024 * 1024  # para archivos de más de 20 MB, la foto usa tamaño y fecha
 
 # Sinónimos para buscar por ideas y no solo por palabras exactas
@@ -77,7 +78,9 @@ SINONIMOS = {
     "marchar": ["baja", "riesgo", "queja", "cancelar"],
     "perder": ["baja", "riesgo", "queja"],
     "fuga": ["baja", "riesgo", "queja"],
-    "contento": ["queja", "problema", "baja", "riesgo", "mejor", "renovo"],
+    "contento": ["contento", "mejor", "renovo", "recomendado", "resultado", "top"],
+    "recomienda": ["recomendado", "mejor", "contento"],
+    "renueva": ["renovo", "mejor", "top"],
 }
 CORTAS = {"van": "irse", "vaya": "irse", "vayan": "irse", "ir": "irse", "va": "irse", "pago": "impago"}
 
@@ -85,9 +88,10 @@ TRADUCCION_INFORME = {
     "Graph Report": "Informe del mapa", "God Nodes": "Elementos más conectados",
     "Surprising Connections": "Conexiones sorprendentes", "Knowledge Gaps": "Huecos de información",
     "Suggested Questions": "Preguntas sugeridas", "Community Hubs (Navigation)": "Grupos principales",
-    "Communities": "Grupos", "Community": "Grupo", "Corpus Check": "Revisión de los documentos",
+    "Community Hubs (Navigation)": "Grupos principales", "Communities": "Grupos", "Community": "Grupo",
+    "Grupo Hubs (Navigation)": "Grupos principales", "Corpus Check": "Revisión de los documentos",
     "Summary": "Resumen", "nodes": "elementos", "edges": "conexiones", "communities": "grupos",
-    "You may not need a graph.": "", "Token cost": "Coste en tokens",
+    "You may not need a graph.": "", " - fits in a single context window.": "", "Token cost": "Coste en tokens",
 }
 
 
@@ -106,8 +110,10 @@ def nfc(s: str) -> str:
 def comprobar_carpeta(raiz: Path):
     """Nunca trabajar en la carpeta personal entera ni en la raíz del disco."""
     casa = Path.home().resolve()
-    if raiz in (Path("/"), casa) or raiz == casa.parent or len(raiz.parts) <= 2:
+    if raiz in (Path("/"), casa) or raiz == casa.parent or len(raiz.parts) <= 2 or str(raiz) in ("/tmp", "/private/tmp"):
         sys.exit(f"Por seguridad, Spider no trabaja en {raiz}. Abre Claude Code dentro de la carpeta de tu negocio.")
+    if raiz.parent == casa and raiz.name in ("Documents", "Documentos", "Desktop", "Escritorio", "Downloads", "Descargas"):
+        sys.exit(f"{raiz.name} entero es demasiado: crea una carpeta solo para tu negocio dentro y abre Claude Code ahí.")
 
 
 def archivos(raiz: Path):
@@ -117,6 +123,10 @@ def archivos(raiz: Path):
         partes = p.relative_to(raiz).parts
         if any(parte in IGNORAR or parte.startswith(".") for parte in partes):
             continue
+        try:
+            p.resolve().relative_to(raiz)
+        except ValueError:
+            continue  # enlace que apunta fuera de la carpeta del negocio
         yield p
 
 
@@ -348,7 +358,28 @@ def marcar(raiz: Path):
 
 
 # ---------------------------------------------------------------- informe de ventas
+def cargar_ajustes(raiz: Path):
+    f = raiz / SALIDA / "ajustes.json"
+    if f.exists():
+        try:
+            tablas.AJUSTES.update(json.loads(f.read_text()))
+        except Exception:
+            pass
+
+
+def ajustes(raiz: Path, moneda: str | None, fechas: str | None) -> dict:
+    cargar_ajustes(raiz)
+    if moneda:
+        tablas.AJUSTES["moneda"] = moneda.upper()
+    if fechas:
+        tablas.AJUSTES["fechas"] = "mdy" if fechas.lower() in ("mdy", "mm/dd", "eeuu", "usa", "us") else "dmy"
+    (raiz / SALIDA).mkdir(exist_ok=True)
+    (raiz / SALIDA / "ajustes.json").write_text(json.dumps(tablas.AJUSTES, ensure_ascii=False))
+    return tablas.AJUSTES
+
+
 def informe_ventas(raiz: Path, incluir=None, excluir=None) -> dict:
+    cargar_ajustes(raiz)
     lista = [p for p in archivos(raiz) if p.suffix.lower() in TABLAS | {".xlsx"}]
     return tablas.informe(lista, raiz, set(incluir or []), set(excluir or []))
 
@@ -366,8 +397,28 @@ def texto(raiz: Path) -> dict:
         if not t.strip() or t.startswith("(Spider no ha podido"):
             no_leidos.append(rel + (" (PDF escaneado o sin texto)" if suf == ".pdf" and not t.strip() else ""))
             continue
-        trozos.append(f"\n=== ARCHIVO: {rel} ===\n{t.strip()}\n")
-        total += len(t.split())
+        lineas = []
+        for linea in t.strip().splitlines():
+            while len(linea) > 1500:  # la lectura de Claude Code corta las líneas muy largas
+                corte = linea.rfind(" ", 0, 1500)
+                corte = corte if corte > 500 else 1500
+                lineas.append(linea[:corte])
+                linea = linea[corte:].lstrip()
+            lineas.append(linea)
+        palabras_doc = t.split()
+        if len(palabras_doc) <= PALABRAS_POR_TROZO:
+            trozos.append(f"\n=== ARCHIVO: {rel} ===\n" + "\n".join(lineas) + "\n")
+        else:  # documento largo: en varios trozos, cada uno con su cabecera
+            bloque, n_b, k = [], 0, 1
+            for linea in lineas:
+                bloque.append(linea)
+                n_b += len(linea.split())
+                if n_b >= PALABRAS_POR_TROZO - 200:
+                    trozos.append(f"\n=== ARCHIVO: {rel} (parte {k}) ===\n" + "\n".join(bloque) + "\n")
+                    bloque, n_b, k = [], 0, k + 1
+            if bloque:
+                trozos.append(f"\n=== ARCHIVO: {rel} (parte {k}) ===\n" + "\n".join(bloque) + "\n")
+        total += len(palabras_doc)
     salida = raiz / SALIDA
     salida.mkdir(exist_ok=True)
     partes, actual, n = [], [], 0
@@ -400,8 +451,12 @@ RELACIONES = {
 
 
 def traducir_informe(texto_md: str) -> str:
+    texto_md = re.sub(r"Corpus is ~?([\d,]+) words.*", r"Unas \1 palabras.", texto_md)
     for en, es in sorted(TRADUCCION_INFORME.items(), key=lambda kv: -len(kv[0])):
-        texto_md = re.sub(rf"\b{re.escape(en)}\b", es, texto_md)
+        texto_md = texto_md.replace(en, es)
+    texto_md = re.sub(r"(\d+) shown, (\d+) thin omitted", r"\1 mostrados, \2 pequeños omitidos", texto_md)
+    texto_md = texto_md.replace("most connected - your core abstractions", "los que más se conectan con todo")
+    texto_md = texto_md.replace("you probably didn't know these", "probablemente no las conocías")
     return texto_md
 
 
@@ -458,7 +513,16 @@ def montar(raiz: Path) -> dict:
         sys.exit("El mapa ha salido vacío: la extracción no tenía nodos válidos.")
     com = cluster(G)
     coh = score_all(G, com)
-    labels = {c: f"Grupo {c}" for c in com}
+    labels = {}
+    vacias = {"de", "del", "la", "el", "los", "las", "con", "por", "para", "mes", "sin", "una", "uno", "que", "y"}
+    for c, miembros in com.items():
+        cuenta = defaultdict(int)
+        for nid in miembros:
+            for w in re.findall(r"[a-záéíóúñü]{4,}", str(G.nodes[nid].get("label", "")).lower()):
+                if w not in vacias:
+                    cuenta[w] += 1
+        top = [w for w, _ in sorted(cuenta.items(), key=lambda kv: -kv[1])[:2]]
+        labels[c] = " · ".join(top).capitalize() if top else f"Grupo {c}"
     q = suggest_questions(G, com, labels)
     to_json(G, com, str(out / "graph.json"), force=True)
     informe = generate(G, com, coh, labels, god_nodes(G), surprising_connections(G, com), detect(raiz),
@@ -469,6 +533,7 @@ def montar(raiz: Path) -> dict:
     html = next((str(p.relative_to(raiz)) for p in out.glob("*.html")), None)
     if dibujo.returncode != 0 or not html:
         avisos.append("no he podido dibujar el mapa (graph.html); el mapa funciona igual")
+    marcar(raiz)
     return {"nodos": G.number_of_nodes(), "conexiones": G.number_of_edges(), "grupos": len(com),
             "dibujo": html, "avisos": avisos[:30]}
 
@@ -534,7 +599,7 @@ def buscar(raiz: Path, pregunta: str, max_archivos: int = 5, max_lineas: int = 8
     partes = ["## Lo que dice el mapa", *[limpia(l) for l in nodos[:30]]]
     if aristas:
         partes += ["", "## Conexiones", *[limpia(l).replace("--references-->", "→").replace("--conceptually_related_to-->", "↔")
-                                           .replace("--shares_data_with-->", "⇄").replace("--semantically_similar_to-->", "≈")
+                                           .replace("--shares_data_with-->", "⇄").replace("--semantically_similar_to-->", "≈").replace("--rationale_for-->", "porque")
                                            for l in aristas[:30]]]
     for rel in fuentes[:max_archivos]:
         p = dentro(raiz, rel)
@@ -559,7 +624,9 @@ def ahorro(raiz: Path, pregunta: str) -> dict:
     if not (raiz / "graphify-out" / "graph.json").exists():
         return {"error": "Todavía no hay mapa. Constrúyelo primero."}
     salida = buscar(raiz, pregunta)
-    if salida.startswith(("NO HE ENCONTRADO", "ERROR", "SIN MAPA")):
+    if salida.startswith("ERROR"):
+        return {"error": "El mapa parece dañado: reconstrúyelo antes de medir el ahorro."}
+    if salida.startswith(("NO HE ENCONTRADO", "SIN MAPA")):
         return {"error": "La búsqueda no ha encontrado nada, así que no tiene sentido medir el ahorro con esa pregunta."}
     leer_todo = int(sum(palabras(p) for p in archivos(raiz)) * 1.4)
     consulta = int(len(salida.split()) * 1.4)
@@ -646,6 +713,9 @@ def main():
             print(json.dumps(ahorro(raiz, pregunta or "resumen del negocio"), ensure_ascii=False, indent=1))
         elif orden == "consulta-obligatoria":
             print("Regla escrita en", consulta_obligatoria(raiz))
+        elif orden == "ajustes":
+            m, fe = valores("--moneda"), valores("--fechas")
+            print(json.dumps(ajustes(raiz, m[0] if m else None, fe[0] if fe else None), ensure_ascii=False))
         elif orden == "diagnostico":
             print(diagnostico(raiz))
         else:

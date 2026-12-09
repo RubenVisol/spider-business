@@ -111,7 +111,23 @@ def numero(v) -> float | None:
     return -n if negativo else n
 
 
-def mes(v) -> str | None:
+def orden_fechas(valores) -> str:
+    """dmy o mdy para TODA una columna: si algún valor tiene más de 12 en la segunda posición, es mm/dd."""
+    dmy = mdy = False
+    for v in valores:
+        m = re.match(r"\s*(\d{1,2})[-/.](\d{1,2})[-/.]\d{2,4}", str(v or ""))
+        if m:
+            a, b = int(m.group(1)), int(m.group(2))
+            dmy |= a > 12
+            mdy |= b > 12
+    if mdy and not dmy:
+        return "mdy"
+    if dmy and not mdy:
+        return "dmy"
+    return AJUSTES.get("fechas", "dmy")
+
+
+def mes(v, orden: str | None = None) -> str | None:
     if isinstance(v, (dt.datetime, dt.date)):
         return f"{v.year:04d}-{v.month:02d}"
     s = str(v or "").strip()
@@ -123,7 +139,7 @@ def mes(v) -> str | None:
         a = int(m.group(3))
         a = a + 2000 if a < 100 else a
         d, mm = int(m.group(1)), int(m.group(2))
-        if mm > 12 and d <= 12:  # formato estadounidense mm/dd
+        if (orden or AJUSTES["fechas"]) == "mdy":  # formato estadounidense mm/dd
             d, mm = mm, d
         return f"{a:04d}-{mm:02d}"
     return None
@@ -133,7 +149,7 @@ COBRADO = {"si", "s", "yes", "y", "true", "1", "pagado", "pagada", "cobrado", "c
            "completado", "completada", "complete", "completed", "ok", "x"}
 PENDIENTE = {"no", "n", "false", "0", "pendiente", "unpaid", "open", "vencida", "vencido", "impagada", "impagado",
              "sin_cobrar", "pending", "overdue", "due"}
-EXCLUIR = {"failed", "fallido", "fallida", "refunded", "reembolsado", "reembolsada", "devuelto", "devuelta",
+EXCLUIR = {"uncaptured", "disputed", "requires_payment_method", "incomplete", "expired", "failed", "fallido", "fallida", "refunded", "reembolsado", "reembolsada", "devuelto", "devuelta",
            "anulado", "anulada", "cancelado", "cancelada", "canceled", "cancelled", "void", "rechazado", "rechazada"}
 
 
@@ -154,10 +170,12 @@ def estado(v) -> str:
 SIN = {
     "importe": ["total", "importe", "amount", "importe_total", "total_factura", "venta", "ventas", "ingreso", "ingresos",
                 "facturado", "monto", "valor", "precio", "price", "net", "neto"],
-    "cliente": ["cliente", "customer_description", "customer_name", "customer", "nombre", "client", "empresa",
-                "comprador", "razon_social", "name"],
+    "cliente": ["cliente", "customer_description", "customer_name", "billing_name", "shipping_name", "customer",
+                "nombre", "client", "empresa", "comprador", "razon_social"],
     "servicio": ["servicio", "producto", "concepto", "description", "descripcion", "plan", "product", "item", "oferta"],
-    "fecha": ["fecha", "created_date", "date", "mes", "month", "periodo", "dia", "fecha_factura"],
+    "fecha": ["fecha", "created_date", "created_at", "paid_at", "date", "fecha_pedido", "mes", "month", "periodo", "dia",
+              "fecha_factura"],
+    "reembolsado": ["amount_refunded", "refunded_amount", "importe_reembolsado", "reembolsado", "devuelto", "refunded"],
     "estado": ["estado", "status", "pagada", "pagado", "cobrado", "cobrada", "paid", "estado_pago", "cobro"],
     "moneda": ["moneda", "currency", "divisa"],
 }
@@ -169,7 +187,8 @@ NO_CLIENTE = ("id", "email", "mail", "telefono", "phone", "nif", "cif", "dni")
 
 def columna(cab: list[str], tipo: str) -> str | None:
     n = {c: norm(c) for c in cab}
-    malos = NO_IMPORTE if tipo == "importe" else (NO_CLIENTE if tipo == "cliente" else ())
+    malos = NO_IMPORTE if tipo == "importe" else (NO_CLIENTE if tipo == "cliente" else
+                                                    (("customer", "cliente", "email") if tipo == "servicio" else ()))
     validas = {c: v for c, v in n.items() if not any(m in v.split("_") or v.startswith(m) for m in malos)}
     for clave in SIN[tipo]:
         for c, v in validas.items():
@@ -182,19 +201,29 @@ def columna(cab: list[str], tipo: str) -> str | None:
     return None
 
 
+AJUSTES = {"moneda": None, "fechas": "dmy"}  # se rellenan desde spider-out/ajustes.json
+
+
 def moneda_de(f: dict, col_moneda: str | None, col_importe: str) -> str:
     if col_moneda and f.get(col_moneda):
         m = str(f[col_moneda]).strip().upper()
-        return {"€": "EUR", "$": "USD", "US$": "USD"}.get(m, m)
-    txt = str(f.get(col_importe, "")) + " " + col_importe
-    if "$" in txt or "usd" in txt.lower():
+        return {"€": "EUR", "US$": "USD", "$": AJUSTES["moneda"] or "$"}.get(m, m)
+    txt = (str(f.get(col_importe, "")) + " " + col_importe).lower()
+    if "us$" in txt or "usd" in txt:
         return "USD"
-    return "EUR"
+    if "€" in txt or "eur" in txt:
+        return "EUR"
+    for cod in ("mxn", "cop", "ars", "clp", "pen", "dop"):
+        if cod in txt:
+            return cod.upper()
+    if "$" in txt:
+        return AJUSTES["moneda"] or "$"
+    return AJUSTES["moneda"] or "SIN_CONFIRMAR"
 
 
 # ------------------------------------------------------------------ clasificación de tablas
-NOMBRES_NO_VENTA = ("gasto", "compra", "proveedor", "coste", "costo", "devoluc", "tarifa", "precio", "presupuesto",
-                    "nomina", "expense", "purchase", "refund", "price", "cost")
+NOMBRES_NO_VENTA = ("gasto", "compra", "proveedor", "recibid", "coste", "costo", "devoluc", "tarifa", "precio",
+                    "presupuesto", "nomina", "expense", "purchase", "refund", "price", "cost", "supplier", "vendor", "bill")
 NOMBRES_RESUMEN = ("resumen", "summary", "total", "balance")
 
 
@@ -212,7 +241,16 @@ def clasificar(archivo: str, hoja: str, filas: list[dict]) -> tuple[str, dict]:
     h, a = norm(hoja), norm(archivo)
     generica = h == a or not h or any(h.startswith(g) for g in GENERICOS)
     n = a if generica else h
-    if any(x in n for x in NOMBRES_VENTA) and not any(x in n for x in NOMBRES_NO_VENTA if x not in ("gasto",)) and cols["importe"]:
+    prov = any(norm(c).startswith(("proveedor", "supplier", "vendor", "acreedor")) for c in cab)
+    if prov and not cols["cliente"]:
+        return "descartada", {"motivo": "tiene columna de proveedor y no de cliente: parece de gastos o facturas recibidas", **cols}
+    solo_mes = cols["fecha"] and not cols["cliente"] and not cols["servicio"] and len(cab) <= 3
+    if any(x in n for x in NOMBRES_RESUMEN) or solo_mes:
+        return "resumen", cols
+    mixto = any(x in n for x in NOMBRES_VENTA) and any(x in n for x in NOMBRES_NO_VENTA)
+    if mixto and generica:
+        return "descartada", {"motivo": "el nombre mezcla ventas y gastos y la hoja no dice cuál es (dime si es de ventas)", **cols}
+    if any(x in n for x in NOMBRES_VENTA) and not any(x in n for x in NOMBRES_NO_VENTA) and cols["importe"]:
         if cols["fecha"]:
             return "ventas", cols
     if not cols["importe"]:
@@ -242,6 +280,8 @@ def informe(archivos: list[Path], raiz: Path, incluir: set[str] | None = None, e
     por = {k: defaultdict(lambda: defaultdict(float)) for k in ("servicio", "cliente", "mes")}
     filas_n = 0
     hay_estado = False
+    vistos = defaultdict(list)  # (fecha, importe, cliente) -> tablas
+    por_archivo = defaultdict(float)
     for p in archivos:
         try:
             hojas = leer_tabla(p)
@@ -261,10 +301,13 @@ def informe(archivos: list[Path], raiz: Path, incluir: set[str] | None = None, e
                 descartadas.append({"tabla": ref, "motivo": cols.get("motivo")})
                 continue
             if tipo == "resumen":
-                resumenes.append((ref, filas, cols))
+                resumenes.append((ref, filas, cols, str(p)))
                 continue
             imp = cols["importe"]
             n_tabla = 0
+            orden = orden_fechas([f.get(cols["fecha"]) for f in filas]) if cols["fecha"] else None
+            mon_tabla = next((m for m in (moneda_de(f, cols["moneda"], imp) for f in filas[:200])
+                              if m not in ("SIN_CONFIRMAR", "$")), None) if not cols["moneda"] else None
             for f in filas:
                 if es_fila_total(f):
                     continue
@@ -272,6 +315,16 @@ def informe(archivos: list[Path], raiz: Path, incluir: set[str] | None = None, e
                 if v is None:
                     continue
                 mon = moneda_de(f, cols["moneda"], imp)
+                if mon in ("SIN_CONFIRMAR", "$") and mon_tabla:
+                    mon = mon_tabla
+                if cols.get("reembolsado"):
+                    reemb = numero(f.get(cols["reembolsado"])) or 0
+                    if 0 < reemb < v:
+                        excl[mon] += reemb
+                        v -= reemb
+                    elif reemb >= v > 0:
+                        excl[mon] += v
+                        continue
                 est = estado(f.get(cols["estado"])) if cols["estado"] else "sin_dato"
                 if cols["estado"]:
                     hay_estado = True
@@ -283,6 +336,8 @@ def informe(archivos: list[Path], raiz: Path, incluir: set[str] | None = None, e
                     continue
                 n_tabla += 1
                 tot[mon] += v
+                clave = (str(f.get(cols["fecha"]) or "")[:10], round(v, 2), norm(f.get(cols["cliente"]) or "") if cols["cliente"] else "")
+                vistos[clave].append(ref)
                 if est == "pendiente":
                     pend[mon] += v
                 elif est == "sin_dato" and cols["estado"]:
@@ -291,13 +346,18 @@ def informe(archivos: list[Path], raiz: Path, incluir: set[str] | None = None, e
                     if col:
                         por[k][mon][str(f.get(col) or "sin dato").strip()] += v
                 if cols["fecha"]:
-                    por["mes"][mon][mes(f.get(cols["fecha"])) or "sin fecha"] += v
+                    por["mes"][mon][mes(f.get(cols["fecha"]), orden) or "sin fecha"] += v
+                    por_archivo[(str(p), mon, mes(f.get(cols["fecha"]), orden))] += v
+            if n_tabla == 0:
+                descartadas.append({"tabla": ref, "motivo": "no he podido leer ningún importe (¿fórmulas sin calcular? ábrela en Excel, guárdala y repite)"})
+                continue
             filas_n += n_tabla
             usadas.append({"tabla": ref, "filas": n_tabla,
                            "columnas": {k: v for k, v in cols.items() if v and k != "motivo"}})
     # Descuadres: comparar los resúmenes mensuales con lo calculado
     descuadres = []
-    for ref, filas, cols in resumenes:
+    for ref, filas, cols, arch in resumenes:
+        mismo_archivo = any(k[0] == arch for k in por_archivo)
         cab = list(filas[0].keys())
         cm = cols["fecha"] or next((c for c in cab if norm(c) in ("mes", "month", "periodo")), None)
         ci = cols["importe"]
@@ -306,9 +366,13 @@ def informe(archivos: list[Path], raiz: Path, incluir: set[str] | None = None, e
             if not m or v is None:
                 continue
             mon_r = moneda_de(f, cols["moneda"], ci)
-            calc = por["mes"].get(mon_r, {}).get(m, 0)
+            if mon_r not in por["mes"] and len(por["mes"]) == 1:
+                mon_r = next(iter(por["mes"]))  # resumen sin moneda y una sola moneda en las ventas
+            calc = por_archivo.get((arch, mon_r, m), 0) if mismo_archivo else por["mes"].get(mon_r, {}).get(m, 0)
             if calc and abs(calc - v) > max(1, 0.01 * v):
                 descuadres.append({"mes": m, "resumen": v, "calculado": round(calc, 2), "diferencia": round(v - calc, 2), "tabla": ref, "moneda": mon_r})
+    duplicados = [{"fecha": k[0], "importe": k[1], "cliente": k[2], "tablas": sorted(set(t))}
+                  for k, t in vistos.items() if len(set(t)) > 1 and k[0]]
     ordenar = lambda d: {mon: dict(sorted(x.items(), key=lambda kv: -kv[1])) for mon, x in d.items()}
     return {
         "total": {k: round(v, 2) for k, v in tot.items()},
@@ -322,13 +386,15 @@ def informe(archivos: list[Path], raiz: Path, incluir: set[str] | None = None, e
         "por_mes": {mon: dict(sorted(x.items())) for mon, x in por["mes"].items()},
         "tablas_usadas": usadas,
         "tablas_resumen": [r[0] for r in resumenes],
+        "orden_fechas": AJUSTES.get("fechas"),
         "tablas_descartadas": descartadas,
         "descuadres": descuadres,
+        "posibles_duplicados": duplicados,
     }
 
 
 def dinero(x: float, mon: str) -> str:
-    simb = {"EUR": "€", "USD": "$"}.get(mon, mon)
+    simb = {"EUR": "€", "USD": "US$", "$": "$ (¿dólar o peso? confírmalo)", "SIN_CONFIRMAR": "(moneda sin confirmar)"}.get(mon, mon)
     s = f"{x:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
     if s.endswith(",00"):
         s = s[:-3]
@@ -355,11 +421,13 @@ def texto_informe(r: dict) -> str:
     for s in r["tablas_resumen"]:
         t.append(f"  ≈ {s}: es un resumen; no la sumo, la uso para buscar descuadres")
     t.append("")
-    monedas = list(r["total"].keys())
+    monedas = list(dict.fromkeys(list(r["total"].keys()) + list(r["excluidas_fallidas_o_reembolsadas"].keys()) + list(r["devoluciones"].keys())))
+    if "SIN_CONFIRMAR" in monedas or "$" in monedas:
+        t.append("OJO: en alguna tabla no sé la moneda con seguridad. Dímela (p. ej. `spider ajustes . --moneda MXN`) y lo corrijo.")
     if len(monedas) > 1:
         t.append("Hay varias monedas: las doy por separado, sin mezclarlas.")
     for mon in monedas:
-        t.append(f"VENTAS TOTALES: {dinero(r['total'][mon], mon)}")
+        t.append(f"VENTAS TOTALES: {dinero(r['total'].get(mon, 0), mon)}")
         if r["pendiente"] is None:
             t.append("  Pendiente de cobro: no lo sé (las tablas no dicen si está cobrado).")
         else:
@@ -380,6 +448,11 @@ def texto_informe(r: dict) -> str:
             t.append("  Por mes:")
             t += [f"    · {k}: {dinero(v, mon)}" for k, v in r["por_mes"][mon].items()]
         t.append("")
+    if r.get("posibles_duplicados"):
+        d = r["posibles_duplicados"]
+        t.append(f"⚠ POSIBLES VENTAS REPETIDAS: {len(d)} ventas aparecen con la misma fecha, importe y cliente en dos tablas "
+                 f"(p. ej. {d[0]['fecha']}, {d[0]['importe']}, en {' y '.join(d[0]['tablas'])}). Si una tabla repite a la otra "
+                 "(Stripe y tu Excel, por ejemplo), excluye una con --excluir para no contarlas dos veces.")
     if r["descuadres"]:
         t.append("⚠ DESCUADRES ENCONTRADOS:")
         for d in r["descuadres"]:

@@ -1,5 +1,20 @@
 # Cambios
 
+## v0.4 (9 dic 2026) — segunda ronda de auditorías
+- Facturas recibidas, proveedores y nombres mixtos («gastos-y-ventas») ya no se suman como ventas.
+- Los resúmenes («resumen-ventas…», tablas de mes + importe) nunca se suman: se usan para descuadres, que se comparan con su mismo archivo.
+- Aviso de posibles ventas repetidas entre tablas (Stripe y Excel propio).
+- Moneda: ya no se supone euro; `spider ajustes . --moneda MXN --fechas mdy` guarda moneda y orden de fechas. «$» sin confirmar se avisa (dólar o peso).
+- Fechas decididas por columna (mm/dd de EE. UU. detectado solo).
+- Stripe: reembolsos parciales restados; «Uncaptured», «Disputed» e «Incomplete» fuera. Shopify: «Created at» y «Billing Name».
+- Tablas con 0 importes legibles (fórmulas sin calcular) se avisan.
+- Modo ahorro: trozos de 5.000 palabras, documentos largos partidos y líneas largas cortadas.
+- Grupos del mapa con nombre (palabras más repetidas) e informe del mapa mejor traducido.
+- Búsqueda: sinónimos positivos (contento, recomienda, renueva).
+- Enlaces que apuntan fuera de la carpeta se ignoran; no trabaja en Documentos, Escritorio o Descargas enteros.
+- Instalador: no cambia tu versión de Graphify sin permiso (SPIDER_FORZAR=1).
+- 12 pruebas automáticas.
+
 ## v0.3 (9 dic 2026) — arreglos tras dos auditorías independientes
 - Cuentas: formato español (1.490 · 1.234,56 · 15/09/2026), varias monedas sin mezclar, cobros fallidos y reembolsos aparte, devoluciones aparte, celda vacía = «sin dato» (no «pendiente»), cabecera aunque haya un título encima, filas TOTAL ignoradas.
 - El informe enseña qué tablas y columnas ha usado y cuáles ha descartado; opciones --incluir y --excluir.

@@ -44,6 +44,12 @@ if ! command -v uv >/dev/null 2>&1; then
     || fallo "No he podido instalar uv." "Mira el detalle en /tmp/spider-uv.log."
   export PATH="$HOME/.local/bin:$PATH"
 fi
+YA="$(uv tool list 2>/dev/null | awk '/^graphifyy /{print $2}' | tr -d v)"
+if [ -n "$YA" ] && [ "$YA" != "$VERSION_GRAPHIFY" ] && [ "${SPIDER_FORZAR:-0}" != "1" ]; then
+  echo "⚠  Ya tienes Graphify $YA. Spider está probado con la $VERSION_GRAPHIFY y no voy a cambiar tu versión sin permiso."
+  echo "   Si quieres usar la versión probada, vuelve a ejecutar el instalador con SPIDER_FORZAR=1 delante."
+  VERSION_GRAPHIFY="$YA"
+fi
 echo "· Instalando el motor Graphify $VERSION_GRAPHIFY (puede tardar un par de minutos la primera vez)…"
 uv tool install --force "graphifyy==$VERSION_GRAPHIFY" --with openpyxl --with python-docx --with pypdf \
   >/tmp/spider-graphify.log 2>&1 || fallo "No he podido instalar Graphify." "Mira el detalle en /tmp/spider-graphify.log."

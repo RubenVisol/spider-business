@@ -3,7 +3,7 @@ name: spider
 description: Spider, el mapa de tu negocio para Claude. Construye un mapa de las carpetas del negocio (clientes, llamadas, guiones, números, ofertas), hace las cuentas de verdad de Excel y CSV, encuentra descuadres y responde mirando el mapa en vez de releerlo todo. Úsala con "/spider", "spider", "construye el mapa", "informe de ventas", "cliente ideal", "qué clientes se me van", "descuadres", o cualquier pregunta sobre el negocio cuando la carpeta tenga graphify-out/.
 ---
 
-# Spider 🕷 (v0.3)
+# Spider 🕷 (v0.4)
 
 Spider trabaja encima de Graphify (https://github.com/Graphify-Labs/graphify, Apache-2.0 y MIT). Graphify hace el mapa; Spider lo adapta a negocios: lee CSV, hace las cuentas con código, avisa del gasto antes de empezar y habla en español llano.
 
@@ -62,9 +62,11 @@ Usa siempre la orden `spider` (no `python3 …`): lleva dentro las piezas que ne
 
 ## Informe de ventas
 
+0. La primera vez, si el informe dice «OJO: … no sé la moneda», pregunta a la persona en qué moneda trabaja y si sus fechas son día/mes (España, Latinoamérica) o mes/día (EE. UU.), y guárdalo: `spider ajustes . --moneda EUR --fechas dmy` (o MXN, USD, COP…; mdy para EE. UU.).
 1. `spider informe-ventas .` → enseña a la persona QUÉ tablas y columnas ha usado y cuáles ha descartado, y pregúntale si es correcto antes de sacar conclusiones.
    - Si una tabla está mal: `spider informe-ventas . --incluir "<tabla>"` o `--excluir "<tabla>"` (la tabla se escribe como aparece en la lista, p. ej. `numeros/ventas.xlsx › Hoja1`).
 2. Si hay mapa, `spider buscar . "resultados quejas objeciones bajas impagos"` para el contexto; si no, lee las llamadas y fichas.
+   - Si avisa de **posibles ventas repetidas** (por ejemplo, Stripe y su propio Excel), pregúntale cuál es su fuente oficial y excluye la otra.
 3. Escribe un informe de una página: cifras exactas del paso 1 (con su moneda, sin mezclar monedas), descuadres, qué funciona, qué preocupa (impagos, clientes en riesgo) y 3 acciones concretas. Nombra la fuente de cada dato.
 
 ## Cliente ideal

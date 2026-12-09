@@ -50,7 +50,11 @@ def test_negocio_espanol():
                                                 ["06/10/2026", "Lucía", "Tinte", "-60", "Pagada"]], sep=";", cod="cp1252")
         escribir_csv(d / "ofertas" / "tarifas.csv", [["servicio", "precio"], ["Bono", "1490"]])
         escribir_csv(d / "contactos.csv", [["nombre", "valor"], ["Nuria", "75"]])
-        escribir_csv(d / "resumen-ventas-2026.csv", [["fecha", "cliente", "total"], ["01/11/2026", "Ana", "2.100"]])
+        escribir_csv(d / "resumen-ventas-2026.csv", [["mes", "ventas"], ["2026-09", "1.490"]])  # resumen: no se suma
+        escribir_csv(d / "ventas-octubre.csv", [["fecha", "cliente", "total"], ["01/11/2026", "Ana", "2.100"]])
+        r = informe(d)
+        assert r["total"] == {"SIN_CONFIRMAR": 1490 + 350 + 18.5 + 2100}, r["total"]  # sin ajustes no supone euros
+        subprocess.run(SPIDER + ["ajustes", str(d), "--moneda", "EUR"], check=True, capture_output=True)
         r = informe(d)
         assert r["total"] == {"EUR": 1490 + 350 + 18.5 + 2100}, r["total"]
         assert r["pendiente"]["EUR"] == 350
@@ -59,6 +63,7 @@ def test_negocio_espanol():
         assert r["por_mes"]["EUR"]["2026-09"] == 1490
         descartadas = {x["tabla"] for x in r["tablas_descartadas"]}
         assert "ofertas/tarifas.csv" in descartadas and "contactos.csv" in descartadas
+        assert "resumen-ventas-2026.csv" in r["tablas_resumen"]
 
 
 def test_stripe_y_excel():
@@ -77,17 +82,74 @@ def test_stripe_y_excel():
         ws2 = wb.create_sheet("Compras proveedores"); ws2.append(["fecha", "proveedor", "importe"]); ws2.append(["2026-09-01", "X", 780])
         ws3 = wb.create_sheet("Resumen"); ws3.append(["mes", "total"]); ws3.append(["2026-09", 500])
         wb.save(d / "facturacion.xlsx")
+        wb2 = openpyxl.Workbook(); w = wb2.active; w.title = "Facturas recibidas"
+        w.append(["Fecha", "Proveedor", "Total"]); w.append(["2026-09-05", "Luz SA", 90])
+        wb2.save(d / "facturas-recibidas-2026.xlsx")
+        subprocess.run(SPIDER + ["ajustes", str(d), "--moneda", "EUR"], check=True, capture_output=True)
         r = informe(d)
         assert r["total"]["USD"] == 890 and r["excluidas_fallidas_o_reembolsadas"]["USD"] == 165.5
         assert r["total"]["EUR"] == 363 and r["pendiente"]["EUR"] == 242
         assert "Ana" in r["por_cliente"]["USD"]
         assert any(x["mes"] == "2026-09" and x["resumen"] == 500 for x in r["descuadres"])
+        assert any("recibidas" in x["tabla"] for x in r["tablas_descartadas"])
+
+
+def test_duplicados_y_mixtos():
+    import openpyxl
+    with tempfile.TemporaryDirectory(dir=Path.home()) as d:
+        d = Path(d)
+        escribir_csv(d / "stripe.csv", [["Created date (UTC)", "Amount", "Currency", "Status", "Customer Description"],
+                                        ["2026-09-01", "890.00", "eur", "Paid", "Ana"]])
+        escribir_csv(d / "mis-ventas.csv", [["fecha", "cliente", "importe"], ["2026-09-01", "Ana", "890"]])
+        wb = openpyxl.Workbook(); wb.active.title = "Hoja1"
+        wb.active.append(["fecha", "concepto", "importe"]); wb.active.append(["2026-09-01", "Alquiler", 700])
+        wb.save(d / "gastos-y-ventas.xlsx")
+        subprocess.run(SPIDER + ["ajustes", str(d), "--moneda", "EUR"], check=True, capture_output=True)
+        r = informe(d)
+        assert r["posibles_duplicados"], r
+        assert any("gastos-y-ventas" in x["tabla"] for x in r["tablas_descartadas"])
+
+
+def test_fechas_eeuu_y_peso():
+    with tempfile.TemporaryDirectory(dir=Path.home()) as d:
+        d = Path(d)
+        escribir_csv(d / "sales.csv", [["date", "customer", "amount"], ["03/04/2026", "Joe", "$1,200.50"]], sep=";")
+        subprocess.run(SPIDER + ["ajustes", str(d), "--moneda", "MXN", "--fechas", "mdy"], check=True, capture_output=True)
+        r = informe(d)
+        assert r["total"] == {"MXN": 1200.5} and "2026-03" in r["por_mes"]["MXN"], r
+
+
+def test_fechas_por_columna_y_stripe_parcial():
+    with tempfile.TemporaryDirectory(dir=Path.home()) as d:
+        d = Path(d)
+        escribir_csv(d / "quickbooks.csv", [["date", "customer", "amount"], ["09/15/2026", "Joe", "100"], ["10/05/2026", "Ann", "50"]], sep=";")
+        escribir_csv(d / "stripe.csv", [["Created date (UTC)", "Amount", "Amount Refunded", "Currency", "Status", "Customer Description"],
+                                        ["2026-09-01", "1000.00", "400.00", "usd", "Paid", "Eva"],
+                                        ["2026-09-02", "50.00", "0.00", "usd", "Uncaptured", "Leo"]])
+        subprocess.run(SPIDER + ["ajustes", str(d), "--moneda", "USD"], check=True, capture_output=True)
+        r = informe(d)
+        assert r["por_mes"]["USD"].get("2026-10") == 50, r["por_mes"]
+        assert r["total"]["USD"] == 100 + 50 + 600, r["total"]
+
+
+def test_documento_largo_troceado():
+    with tempfile.TemporaryDirectory(dir=Path.home()) as d:
+        d = Path(d)
+        (d / "llamada-larga.txt").write_text(("palabra " * 20000).strip())
+        out = json.loads(subprocess.run(SPIDER + ["texto", str(d)], capture_output=True, text=True).stdout)
+        assert len(out["partes"]) >= 3
+        for parte in out["partes"]:
+            t = (d / parte).read_text()
+            assert len(t.split()) <= 5200 and max(len(l) for l in t.splitlines()) <= 1500
 
 
 def test_ejemplo():
-    r = informe(AQUI.parent / "ejemplo-negocio")
-    assert r["total"] == {"EUR": 19630} and r["pendiente"]["EUR"] == 780
-    assert {x["mes"] for x in r["descuadres"]} == {"2026-09", "2026-10"}
+    with tempfile.TemporaryDirectory(dir=Path.home()) as d:
+        import shutil
+        e = Path(d) / "ej"; shutil.copytree(AQUI.parent / "ejemplo-negocio", e)
+        r = informe(e)
+        assert r["total"] == {"EUR": 19630} and r["pendiente"]["EUR"] == 780
+        assert {x["mes"] for x in r["descuadres"]} == {"2026-09", "2026-10"}
 
 
 def test_buscar_por_ideas():
