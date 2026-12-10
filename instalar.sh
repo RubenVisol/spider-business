@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Instalador de Spider en un solo paso (Mac y Linux). No necesita git.
-# Uso:  curl -fsSL https://raw.githubusercontent.com/RubenVisol/spider-negocio/main/instalar.sh | bash
+# Uso:  curl -fsSL https://raw.githubusercontent.com/RubenVisol/spider-business/main/instalar.sh | bash
 set -uo pipefail
 
 VERSION_GRAPHIFY="0.9.129"   # versión probada; Spider usa piezas internas de Graphify
-REPO="RubenVisol/spider-negocio"
+REPO="RubenVisol/spider-business"
 RAMA="main"
 
 fallo() {
@@ -32,7 +32,7 @@ if [ -z "$AQUI" ] || [ ! -f "$AQUI/skill/spider/SKILL.md" ]; then
   curl -fsSL "https://github.com/$REPO/archive/refs/heads/$RAMA.tar.gz" -o "$TMP/spider.tar.gz" \
     || fallo "No he podido descargar Spider." "Comprueba tu conexión a internet."
   tar xzf "$TMP/spider.tar.gz" -C "$TMP" || fallo "El archivo descargado está dañado." "Vuelve a ejecutar el instalador."
-  AQUI="$(find "$TMP" -maxdepth 1 -type d -name 'spider-negocio-*' | head -1)"
+  AQUI="$(find "$TMP" -maxdepth 1 -type d -name 'spider-business-*' | head -1)"
   [ -f "$AQUI/skill/spider/SKILL.md" ] || fallo "La descarga no contiene Spider."
 fi
 

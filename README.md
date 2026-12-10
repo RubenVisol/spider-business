@@ -25,7 +25,7 @@ Pensado para emprendedores que no programan: se instala con una línea y se mane
 Necesitas [Claude Code](https://claude.com/claude-code) (requiere un plan de pago de Claude). Abre la Terminal, pega esto y pulsa Enter:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/RubenVisol/spider-negocio/main/instalar.sh | bash
+curl -fsSL https://raw.githubusercontent.com/RubenVisol/spider-business/main/instalar.sh | bash
 ```
 
 No hace falta git. Si algo falla, el instalador te dice qué ha pasado. En Windows, de momento, solo funciona dentro de WSL.
