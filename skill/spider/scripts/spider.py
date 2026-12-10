@@ -32,7 +32,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tablas  # noqa: E402
 
-VERSION = "0.4"
+VERSION = "0.4.1"
 SALIDA = "spider-out"
 TEXTO = {".md", ".mdx", ".txt", ".rst", ".html", ".vtt", ".srt"}
 OFFICE = {".docx", ".xlsx", ".pdf"}
@@ -451,7 +451,10 @@ RELACIONES = {
 
 
 def traducir_informe(texto_md: str) -> str:
-    texto_md = re.sub(r"Corpus is ~?([\d,]+) words.*", r"Unas \1 palabras.", texto_md)
+    texto_md = re.sub(r"Corpus is ~?([\d,]+) words.*", lambda m: f"Unas {m.group(1).replace(',', '.')} palabras.", texto_md)
+    texto_md = re.sub(r"^.*(Token cost|Coste en tokens).*\n?", "", texto_md, flags=re.M)
+    texto_md = re.sub(r"Extraction: (\d+)% EXTRACTED[^\n]*", r"Datos sacados directamente de los archivos: \1 %", texto_md)
+    texto_md = texto_md.replace("--references-->", "→").replace("--conceptually_related_to-->", "↔")
     for en, es in sorted(TRADUCCION_INFORME.items(), key=lambda kv: -len(kv[0])):
         texto_md = texto_md.replace(en, es)
     texto_md = re.sub(r"(\d+) shown, (\d+) thin omitted", r"\1 mostrados, \2 pequeños omitidos", texto_md)
@@ -697,6 +700,14 @@ def main():
             print(json.dumps(r, ensure_ascii=False, indent=1) if as_json else texto_preparar(r))
         elif orden == "informe-ventas":
             r = informe_ventas(raiz, valores("--incluir"), valores("--excluir"))
+            sin_moneda = any(m in ("SIN_CONFIRMAR", "$") for m in list(r["total"]) + list(r["excluidas_fallidas_o_reembolsadas"]))
+            if sin_moneda and not (raiz / SALIDA / "ajustes.json").exists() and "--sin-preguntar" not in sys.argv:
+                print("ANTES DE DAR CIFRAS necesito dos datos (solo se preguntan una vez):\n"
+                      "  1. ¿En qué moneda trabajas? (EUR, USD, MXN, COP, ARS…)\n"
+                      "  2. ¿Tus fechas van día/mes (España, Latinoamérica) o mes/día (EE. UU.)?\n"
+                      "Pregúntaselo a la persona y guárdalo con:  spider ajustes . --moneda EUR --fechas dmy\n"
+                      "Después vuelve a ejecutar  spider informe-ventas .")
+                return
             print(json.dumps(r, ensure_ascii=False, indent=1) if as_json else tablas.texto_informe(r))
         elif orden == "texto":
             print(json.dumps(texto(raiz), ensure_ascii=False, indent=1))

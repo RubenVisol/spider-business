@@ -1,5 +1,11 @@
 # Cambios
 
+## v0.4.1 (10 dic 2026) — tercera ronda de auditorías
+- Ventas repetidas detectadas aunque las fechas tengan formatos distintos o falte el cliente (Stripe + Excel propio).
+- El primer informe de ventas pregunta la moneda y el orden de las fechas antes de dar cifras.
+- Informe del mapa sin restos de inglés ni contadores vacíos; miles con punto.
+- 13 pruebas automáticas.
+
 ## v0.4 (9 dic 2026) — segunda ronda de auditorías
 - Facturas recibidas, proveedores y nombres mixtos («gastos-y-ventas») ya no se suman como ventas.
 - Los resúmenes («resumen-ventas…», tablas de mes + importe) nunca se suman: se usan para descuadres, que se comparan con su mismo archivo.

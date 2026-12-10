@@ -35,7 +35,7 @@ def escribir_csv(p, filas, sep=",", cod="utf-8"):
 
 
 def informe(carpeta):
-    r = subprocess.run(SPIDER + ["informe-ventas", str(carpeta), "--json"], capture_output=True, text=True)
+    r = subprocess.run(SPIDER + ["informe-ventas", str(carpeta), "--json", "--sin-preguntar"], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
 
@@ -170,6 +170,17 @@ def test_buscar_por_ideas():
         assert out.startswith("NO HE ENCONTRADO")
         r = subprocess.run(SPIDER + ["ahorro", str(d), "astronautas en marte"], capture_output=True, text=True).stdout
         assert "error" in r
+
+
+def test_pregunta_moneda():
+    with tempfile.TemporaryDirectory(dir=Path.home()) as d:
+        d = Path(d)
+        escribir_csv(d / "ventas.csv", [["fecha", "cliente", "importe"], ["01/09/2026", "Ana", "100"]])
+        out = subprocess.run(SPIDER + ["informe-ventas", str(d)], capture_output=True, text=True).stdout
+        assert out.startswith("ANTES DE DAR CIFRAS"), out
+        subprocess.run(SPIDER + ["ajustes", str(d), "--moneda", "EUR"], check=True, capture_output=True)
+        out = subprocess.run(SPIDER + ["informe-ventas", str(d)], capture_output=True, text=True).stdout
+        assert "VENTAS TOTALES: 100 €" in out, out
 
 
 def test_carpeta_personal_bloqueada():

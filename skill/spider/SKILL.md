@@ -62,7 +62,7 @@ Usa siempre la orden `spider` (no `python3 …`): lleva dentro las piezas que ne
 
 ## Informe de ventas
 
-0. La primera vez, si el informe dice «OJO: … no sé la moneda», pregunta a la persona en qué moneda trabaja y si sus fechas son día/mes (España, Latinoamérica) o mes/día (EE. UU.), y guárdalo: `spider ajustes . --moneda EUR --fechas dmy` (o MXN, USD, COP…; mdy para EE. UU.).
+0. La primera vez, si el informe dice «ANTES DE DAR CIFRAS» u «OJO: … no sé la moneda», pregunta a la persona en qué moneda trabaja y si sus fechas son día/mes (España, Latinoamérica) o mes/día (EE. UU.), y guárdalo: `spider ajustes . --moneda EUR --fechas dmy` (o MXN, USD, COP…; mdy para EE. UU.).
 1. `spider informe-ventas .` → enseña a la persona QUÉ tablas y columnas ha usado y cuáles ha descartado, y pregúntale si es correcto antes de sacar conclusiones.
    - Si una tabla está mal: `spider informe-ventas . --incluir "<tabla>"` o `--excluir "<tabla>"` (la tabla se escribe como aparece en la lista, p. ej. `numeros/ventas.xlsx › Hoja1`).
 2. Si hay mapa, `spider buscar . "resultados quejas objeciones bajas impagos"` para el contexto; si no, lee las llamadas y fichas.
