@@ -30,7 +30,7 @@ if [ -z "$AQUI" ] || [ ! -f "$AQUI/skill/spider/SKILL.md" ]; then
   TMP="$(mktemp -d)"
   echo "· Descargando Spider…"
   curl -fsSL "https://github.com/$REPO/archive/refs/heads/$RAMA.tar.gz" -o "$TMP/spider.tar.gz" \
-    || fallo "No he podido descargar Spider." "Comprueba tu conexión a internet."
+    || fallo "No he podido descargar Spider." "Comprueba tu conexión a internet. Si funciona, puede que Spider no esté disponible en este momento: prueba dentro de un rato."
   tar xzf "$TMP/spider.tar.gz" -C "$TMP" || fallo "El archivo descargado está dañado." "Vuelve a ejecutar el instalador."
   AQUI="$(find "$TMP" -maxdepth 1 -type d -name 'spider-business-*' | head -1)"
   [ -f "$AQUI/skill/spider/SKILL.md" ] || fallo "La descarga no contiene Spider."
@@ -51,7 +51,7 @@ if [ -n "$YA" ] && [ "$YA" != "$VERSION_GRAPHIFY" ] && [ "${SPIDER_FORZAR:-0}" !
   VERSION_GRAPHIFY="$YA"
 fi
 echo "· Instalando el motor Graphify $VERSION_GRAPHIFY (puede tardar un par de minutos la primera vez)…"
-uv tool install --force "graphifyy==$VERSION_GRAPHIFY" --with openpyxl --with python-docx --with pypdf \
+uv tool install --force "graphifyy==$VERSION_GRAPHIFY" --with openpyxl --with python-docx --with pypdf --with openai --with tiktoken \
   >/tmp/spider-graphify.log 2>&1 || fallo "No he podido instalar Graphify." "Mira el detalle en /tmp/spider-graphify.log."
 uv tool update-shell >/dev/null 2>&1 || true
 PY="$(uv tool dir)/graphifyy/bin/python"

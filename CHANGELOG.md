@@ -2,6 +2,8 @@
 
 ## v0.4.2 (10 dic 2026)
 - El repositorio pasa a llamarse spider-business (la dirección antigua redirige).
+- El instalador añade las piezas que necesita el modo Gemini y explica mejor un fallo de descarga.
+- Fuera archivos compilados sobrantes; nuevo .gitignore.
 - La skill usa `~/.local/bin/spider` si la orden `spider` no aparece (pasa en la pestaña Code de la app de escritorio de Claude).
 - README: se puede usar desde la app de escritorio de Claude, pestaña Code, además de la Terminal.
 
