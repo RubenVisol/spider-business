@@ -3,13 +3,13 @@ name: spider
 description: Spider, el mapa de tu negocio para Claude. Construye un mapa de las carpetas del negocio (clientes, llamadas, guiones, números, ofertas), hace las cuentas de verdad de Excel y CSV, encuentra descuadres y responde mirando el mapa en vez de releerlo todo. Úsala con "/spider", "spider", "construye el mapa", "informe de ventas", "cliente ideal", "qué clientes se me van", "descuadres", o cualquier pregunta sobre el negocio cuando la carpeta tenga graphify-out/.
 ---
 
-# Spider 🕷 (v0.4)
+# Spider 🕷 (v0.4.2)
 
 Spider trabaja encima de Graphify (https://github.com/Graphify-Labs/graphify, Apache-2.0 y MIT). Graphify hace el mapa; Spider lo adapta a negocios: lee CSV, hace las cuentas con código, avisa del gasto antes de empezar y habla en español llano.
 
 La persona que te usa normalmente NO programa. Habla sin jerga, explica qué vas a hacer y cuánto cuesta antes de gastar. Si algo falla, explícalo en una frase sencilla y di qué puede hacer.
 
-Usa siempre la orden `spider` (no `python3 …`): lleva dentro las piezas que necesita. Si no la encuentras, dile a la persona que vuelva a ejecutar el instalador.
+Usa siempre la orden `spider` (no `python3 …`): lleva dentro las piezas que necesita. Si la terminal dice que no existe (pasa en la app de escritorio de Claude, que no siempre mira en `~/.local/bin`), usa la ruta completa `~/.local/bin/spider` en todas las órdenes de esta guía. Solo si tampoco existe, dile a la persona que vuelva a ejecutar el instalador.
 
 ## Qué pidió la persona
 

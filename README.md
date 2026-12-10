@@ -32,6 +32,7 @@ No hace falta git. Si algo falla, el instalador te dice qué ha pasado. En Windo
 
 ## Usar
 
+0. Puedes usarlo desde la Terminal (`claude`) o desde la **app de escritorio de Claude, pestaña Code**, abriendo la carpeta de tu negocio.
 1. Pruébalo primero con el negocio inventado que se instala en tu carpeta personal: `cd ~/Spider-ejemplo && claude "/spider"`.
 2. Para tu negocio, abre Claude Code en la carpeta de tu negocio y escribe `/spider`. Te dirá qué ha encontrado, cuánto costaría el mapa y qué te recomienda.
 3. Pregunta lo que quieras:

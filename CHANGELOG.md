@@ -1,5 +1,9 @@
 # Cambios
 
+## v0.4.2 (10 dic 2026)
+- La skill usa `~/.local/bin/spider` si la orden `spider` no aparece (pasa en la pestaña Code de la app de escritorio de Claude).
+- README: se puede usar desde la app de escritorio de Claude, pestaña Code, además de la Terminal.
+
 ## v0.4.1 (10 dic 2026) — tercera ronda de auditorías
 - Ventas repetidas detectadas aunque las fechas tengan formatos distintos o falte el cliente (Stripe + Excel propio).
 - El primer informe de ventas pregunta la moneda y el orden de las fechas antes de dar cifras.

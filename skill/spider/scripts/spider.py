@@ -32,7 +32,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tablas  # noqa: E402
 
-VERSION = "0.4.1"
+VERSION = "0.4.2"
 SALIDA = "spider-out"
 TEXTO = {".md", ".mdx", ".txt", ".rst", ".html", ".vtt", ".srt"}
 OFFICE = {".docx", ".xlsx", ".pdf"}
